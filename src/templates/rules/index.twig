@@ -1,0 +1,67 @@
+{% extends "_layouts/cp" %}
+
+{% set title = "Rules"|t('redpen') %}
+
+{% set categoryLabels = {
+    terminology: "Terminology"|t('redpen'),
+    grammar: "Grammar"|t('redpen'),
+    spelling: "Spelling"|t('redpen'),
+    accessibility: "Accessibility"|t('redpen'),
+    structure: "Structure"|t('redpen'),
+    typography: "Typography"|t('redpen'),
+    inclusivity: "Inclusive language"|t('redpen'),
+    style: "Style"|t('redpen'),
+    readability: "Readability"|t('redpen'),
+} %}
+
+{% set severityColors = {
+    error: 'red',
+    warning: 'orange',
+    notice: 'light',
+} %}
+
+{% block content %}
+    <p class="light">
+        {{ "Everything RedPen can check, and how the “{profile}” profile has it configured."|t('redpen', { profile: profile.name }) }}
+        <a href="{{ url('redpen/profiles/' ~ profile.handle) }}">{{ "Edit this profile"|t('redpen') }}</a>
+    </p>
+
+    {% for category, rules in rulesByCategory %}
+        <h2>{{ categoryLabels[category] ?? category|title }}</h2>
+
+        <table class="data fullwidth" style="margin-bottom: 28px;">
+            <thead>
+                <tr>
+                    <th>{{ "Rule"|t('redpen') }}</th>
+                    <th class="thin">{{ "Status"|t('redpen') }}</th>
+                    <th class="thin">{{ "Severity"|t('redpen') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ruleId, rule in rules %}
+                    {% set enabled = profile.isRuleEnabled(rule) %}
+                    {% set severity = profile.severityFor(rule) %}
+                    <tr>
+                        <td>
+                            <strong>{{ rule.label() }}</strong>
+                            <div class="light code smalltext">{{ ruleId }}</div>
+                            {% if rule.description() %}
+                                <div class="light smalltext" style="margin-top: 4px;">{{ rule.description() }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="thin">
+                            {% if enabled %}
+                                <span class="status-label status-label--green"><span class="status green"></span>{{ "On"|t('redpen') }}</span>
+                            {% else %}
+                                <span class="status-label"><span class="status"></span>{{ "Off"|t('redpen') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="thin">
+                            <span class="status {{ severityColors[severity] ?? 'light' }}"></span>{{ severity|t('redpen')|title }}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% endblock %}

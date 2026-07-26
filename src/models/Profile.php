@@ -149,6 +149,9 @@ class Profile extends Model
     public function toProjectConfig(): array
     {
         return [
+            // Stored alongside the uid rather than used as the config key, so renaming a profile does
+            // not delete and recreate it — and so `fromConfig()` has a handle to read back.
+            'handle' => $this->handle,
             'name' => $this->name,
             'description' => $this->description,
             'isDefault' => $this->isDefault,

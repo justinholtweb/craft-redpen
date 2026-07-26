@@ -1,0 +1,188 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = "Settings"|t('redpen') %}
+{% set fullPageForm = true %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+] %}
+
+{% block content %}
+    <input type="hidden" name="action" value="redpen/settings/save">
+    {{ redirectInput('redpen/settings') }}
+
+    <h2>{{ "Reviewing"|t('redpen') }}</h2>
+
+    {{ forms.textField({
+        first: true,
+        label: "Language"|t('redpen'),
+        instructions: "The language rules are evaluated against."|t('redpen'),
+        id: 'language',
+        name: 'settings[language]',
+        value: settings.language,
+        size: 12,
+        class: 'code',
+    }) }}
+
+    {{ forms.lightswitchField({
+        label: "Check when an edit screen opens"|t('redpen'),
+        instructions: "Run a review as soon as an entry is opened, rather than waiting for the editor to ask."|t('redpen'),
+        name: 'settings[checkOnLoad]',
+        on: settings.checkOnLoad,
+        value: '1',
+    }) }}
+
+    {{ forms.lightswitchField({
+        label: "Check on save"|t('redpen'),
+        instructions: "Evaluate content when an element is saved. Without this, RedPen is advisory only."|t('redpen'),
+        name: 'settings[checkOnSave]',
+        on: settings.checkOnSave,
+        value: '1',
+        disabled: not isPro,
+        warning: not isPro ? "Requires RedPen Pro."|t('redpen') : null,
+    }) }}
+
+    {{ forms.lightswitchField({
+        label: "Let errors block the save"|t('redpen'),
+        instructions: "When on, an error-severity issue prevents the element being saved. Off by default — turn this on deliberately."|t('redpen'),
+        name: 'settings[blockOnError]',
+        on: settings.blockOnError,
+        value: '1',
+        disabled: not isPro,
+        warning: not isPro ? "Requires RedPen Pro."|t('redpen') : null,
+    }) }}
+
+    <hr>
+
+    <h2>{{ "Backends"|t('redpen') }}</h2>
+    <p class="light">
+        {{ "Backends run in order and their findings are merged. The built-in style rules cost nothing and need no network. An unconfigured backend is skipped rather than raising an error."|t('redpen') }}
+    </p>
+
+    {{ forms.checkboxSelectField({
+        label: "Enabled backends"|t('redpen'),
+        name: 'settings[backends]',
+        options: backendOptions,
+        values: settings.backends,
+        showAllOption: false,
+        disabled: not isPro,
+        warning: not isPro ? "Lite runs the built-in style rules. The LanguageTool and AI backends require RedPen Pro."|t('redpen') : null,
+    }) }}
+
+    <div class="field">
+        <h3>{{ "Backend status"|t('redpen') }}</h3>
+        <table class="data fullwidth">
+            <tbody>
+                {% for handle, checker in checkers %}
+                    <tr>
+                        <td><strong>{{ checker.label }}</strong> <span class="light code smalltext">{{ handle }}</span></td>
+                        <td class="thin">
+                            {% if checker.available %}
+                                <span class="status-label status-label--green"><span class="status green"></span>{{ "Ready"|t('redpen') }}</span>
+                            {% else %}
+                                <span class="status-label"><span class="status"></span>{{ "Not configured"|t('redpen') }}</span>
+                                {% if checker.reason %}<div class="light smalltext">{{ checker.reason }}</div>{% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <hr>
+
+    <h2>{{ "LanguageTool"|t('redpen') }}</h2>
+    <p class="light">
+        {{ "Point this at a LanguageTool server you host yourself, e.g. docker run -p 8010:8010 erikvl87/languagetool. RedPen never calls LanguageTool’s public API — their terms forbid automated requests from applications like this one."|t('redpen') }}
+    </p>
+
+    {{ forms.autosuggestField({
+        label: "Server URL"|t('redpen'),
+        instructions: "Leave empty to disable. Supports environment variables."|t('redpen'),
+        id: 'languageToolEndpoint',
+        name: 'settings[languageToolEndpoint]',
+        value: settings.languageToolEndpoint,
+        suggestEnvVars: true,
+        placeholder: 'http://localhost:8010',
+        errors: settings.getErrors('languageToolEndpoint'),
+    }) }}
+
+    {{ forms.textField({
+        label: "Timeout"|t('redpen'),
+        instructions: "Seconds to wait before giving up on a request."|t('redpen'),
+        name: 'settings[languageToolTimeout]',
+        value: settings.languageToolTimeout,
+        type: 'number',
+        size: 5,
+        min: 1,
+        max: 120,
+    }) }}
+
+    <hr>
+
+    <h2>{{ "AI grammar review"|t('redpen') }}</h2>
+    <p class="light">
+        {{ "Uses your own API key, billed to you. Suggested rewrites are always shown as a diff for you to accept or reject — RedPen never changes copy on its own."|t('redpen') }}
+    </p>
+
+    {{ forms.selectField({
+        label: "Provider"|t('redpen'),
+        name: 'settings[llmProvider]',
+        options: providerOptions,
+        value: settings.llmProvider,
+    }) }}
+
+    {{ forms.autosuggestField({
+        label: "API key"|t('redpen'),
+        instructions: "Supports environment variables, so the key stays out of project config."|t('redpen'),
+        id: 'llmApiKey',
+        name: 'settings[llmApiKey]',
+        value: settings.llmApiKey,
+        suggestEnvVars: true,
+        placeholder: '$ANTHROPIC_API_KEY',
+    }) }}
+
+    {{ forms.autosuggestField({
+        label: "Model"|t('redpen'),
+        instructions: "Leave empty to use the provider’s recommended default."|t('redpen'),
+        id: 'llmModel',
+        name: 'settings[llmModel]',
+        value: settings.llmModel,
+        suggestEnvVars: true,
+    }) }}
+
+    <hr>
+
+    <h2>{{ "Advanced"|t('redpen') }}</h2>
+
+    {{ forms.textField({
+        label: "Maximum field length"|t('redpen'),
+        instructions: "Characters of a single field sent to a network backend in one request. Longer values are truncated for those backends only; the built-in rules always see the whole field."|t('redpen'),
+        name: 'settings[maxFragmentLength]',
+        value: settings.maxFragmentLength,
+        type: 'number',
+        size: 8,
+        min: 500,
+        max: 200000,
+    }) }}
+
+    {{ forms.textField({
+        label: "Cache duration"|t('redpen'),
+        instructions: "Seconds a review result is cached. 0 disables caching."|t('redpen'),
+        name: 'settings[cacheDuration]',
+        value: settings.cacheDuration,
+        type: 'number',
+        size: 8,
+        min: 0,
+    }) }}
+
+    {{ forms.selectField({
+        label: "Log level"|t('redpen'),
+        instructions: "Written to storage/logs/redpen.log."|t('redpen'),
+        name: 'settings[logLevel]',
+        options: logLevelOptions,
+        value: settings.logLevel,
+    }) }}
+{% endblock %}

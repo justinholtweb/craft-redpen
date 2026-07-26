@@ -1,0 +1,104 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = "Style profiles"|t('redpen') %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+] %}
+
+{% if isPro or not profiles|length %}
+    {% set actionButton %}
+        <a href="{{ url('redpen/profiles/new') }}" class="btn submit add icon">{{ "New profile"|t('redpen') }}</a>
+    {% endset %}
+{% endif %}
+
+{% block content %}
+    {% if profiles|length %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th>{{ "Profile"|t('redpen') }}</th>
+                    <th>{{ "Rules on"|t('redpen') }}</th>
+                    <th>{{ "Applies to"|t('redpen') }}</th>
+                    <th class="thin"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for profile in profiles %}
+                    {% set enabledCount = 0 %}
+                    {% for config in profile.rules %}
+                        {% if config.enabled ?? false %}{% set enabledCount = enabledCount + 1 %}{% endif %}
+                    {% endfor %}
+                    <tr data-uid="{{ profile.uid }}">
+                        <td>
+                            <a href="{{ url('redpen/profiles/' ~ profile.handle) }}">{{ profile.name }}</a>
+                            {% if profile.isDefault %}
+                                <span class="status-label status-label--green"><span class="status green"></span>{{ "Default"|t('redpen') }}</span>
+                            {% endif %}
+                            <div class="light code">{{ profile.handle }}</div>
+                            {% if profile.description %}
+                                <div class="light">{{ profile.description }}</div>
+                            {% endif %}
+                        </td>
+                        <td>{{ enabledCount }} / {{ ruleCount }}</td>
+                        <td>
+                            {%- if profile.sections|length or profile.siteIds|length -%}
+                                {%- if profile.sections|length -%}
+                                    {{ "Sections"|t('redpen') }}: {{ profile.sections|join(', ') }}
+                                {%- endif -%}
+                                {%- if profile.sections|length and profile.siteIds|length %}<br>{% endif -%}
+                                {%- if profile.siteIds|length -%}
+                                    {{ "Sites"|t('redpen') }}:
+                                    {%- for siteId in profile.siteIds %} {{ craft.app.sites.getSiteById(siteId).name ?? siteId }}{% if not loop.last %},{% endif %}{% endfor -%}
+                                {%- endif -%}
+                            {%- elseif profile.isDefault -%}
+                                <span class="light">{{ "Everything not scoped elsewhere"|t('redpen') }}</span>
+                            {%- else -%}
+                                <span class="light">—</span>
+                            {%- endif -%}
+                        </td>
+                        <td class="thin">
+                            {% if profiles|length > 1 %}
+                                <a class="delete icon" title="{{ 'Delete'|t('app') }}" role="button"></a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if not isPro %}
+            <p class="light" style="margin-top: 24px;">
+                {{ "Multiple profiles and per-section assignment are RedPen Pro features. You can still tune your default profile’s rules."|t('redpen') }}
+            </p>
+        {% endif %}
+    {% else %}
+        <div class="zilch">
+            <p>{{ "No style profiles yet."|t('redpen') }}</p>
+            <p class="light">{{ "A profile is your house style guide: which rules run, how serious each one is, and your own list of banned and preferred terms."|t('redpen') }}</p>
+            <a href="{{ url('redpen/profiles/new') }}" class="btn submit">{{ "Create your first profile"|t('redpen') }}</a>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% js %}
+$('table.data').on('click', 'a.delete', function(e) {
+    e.preventDefault();
+    var $row = $(this).closest('tr');
+    var name = $row.find('a').first().text().trim();
+
+    if (!confirm(Craft.t('redpen', 'Delete the “{name}” style profile?', { name: name }))) {
+        return;
+    }
+
+    Craft.sendActionRequest('POST', 'redpen/profiles/delete', {
+        data: { uid: $row.data('uid') }
+    }).then(function(response) {
+        Craft.cp.displayNotice(response.data.message);
+        $row.remove();
+    }).catch(function(error) {
+        Craft.cp.displayError(error?.response?.data?.message);
+    });
+});
+{% endjs %}

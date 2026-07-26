@@ -1,0 +1,231 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = isNew ? "New style profile"|t('redpen') : profile.name %}
+{% set fullPageForm = true %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+    { label: "Style profiles"|t('redpen'), url: url('redpen/profiles') },
+] %}
+
+{% set categoryLabels = {
+    terminology: "Terminology"|t('redpen'),
+    grammar: "Grammar"|t('redpen'),
+    spelling: "Spelling"|t('redpen'),
+    accessibility: "Accessibility"|t('redpen'),
+    structure: "Structure"|t('redpen'),
+    typography: "Typography"|t('redpen'),
+    inclusivity: "Inclusive language"|t('redpen'),
+    style: "Style"|t('redpen'),
+    readability: "Readability"|t('redpen'),
+} %}
+
+{% block content %}
+    <input type="hidden" name="action" value="redpen/profiles/save">
+    <input type="hidden" name="uid" value="{{ profile.uid }}">
+    {{ redirectInput('redpen/profiles') }}
+
+    {{ forms.textField({
+        first: true,
+        label: "Name"|t('redpen'),
+        id: 'name',
+        name: 'name',
+        value: profile.name,
+        errors: profile.getErrors('name'),
+        required: true,
+    }) }}
+
+    {{ forms.textField({
+        label: "Handle"|t('redpen'),
+        instructions: "How this profile is referred to in project config and templates."|t('redpen'),
+        id: 'handle',
+        name: 'handle',
+        class: 'code',
+        value: profile.handle,
+        errors: profile.getErrors('handle'),
+        required: true,
+    }) }}
+
+    {{ forms.textareaField({
+        label: "Description"|t('redpen'),
+        id: 'description',
+        name: 'description',
+        value: profile.description,
+        rows: 2,
+    }) }}
+
+    <hr>
+
+    <h2>{{ "Rules"|t('redpen') }}</h2>
+    <p class="light">
+        {{ "A notice is recorded quietly. A warning is shown prominently but still saves. An error can block the save, if you’ve turned that on in settings."|t('redpen') }}
+    </p>
+
+    {% for category, rules in rulesByCategory %}
+        <div class="field">
+            <h3>{{ categoryLabels[category] ?? category|title }}</h3>
+
+            {% for ruleId, rule in rules %}
+                {% set config = profile.rules[ruleId] ?? {} %}
+                {% set enabled = config.enabled ?? rule.enabledByDefault() %}
+                {% set severity = config.severity ?? rule.defaultSeverity() %}
+                {% set options = config.options ?? {} %}
+
+                <div class="redpen-rule" data-rule="{{ ruleId }}" style="border: 1px solid var(--hairline-color); border-radius: 5px; padding: 14px 16px; margin-bottom: 10px;">
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div style="flex: 1;">
+                            <strong>{{ rule.label() }}</strong>
+                            <div class="light code smalltext">{{ ruleId }}</div>
+                            {% if rule.description() %}
+                                <div class="light smalltext" style="margin-top: 4px;">{{ rule.description() }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div style="flex: 0 0 auto; display: flex; align-items: center; gap: 12px;">
+                            {{ forms.select({
+                                name: 'rules[' ~ ruleId ~ '][severity]',
+                                options: severityOptions,
+                                value: severity,
+                            }) }}
+
+                            {{ forms.lightswitch({
+                                name: 'rules[' ~ ruleId ~ '][enabled]',
+                                on: enabled,
+                                value: '1',
+                            }) }}
+                        </div>
+                    </div>
+
+                    {% if rule.options()|length %}
+                        <div class="redpen-rule-options" style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hairline-color); {{ enabled ? '' : 'display: none;' }}">
+                            {% for handle, definition in rule.options() %}
+                                {% set value = options[handle] ?? definition.default ?? null %}
+                                {% set inputName = 'rules[' ~ ruleId ~ '][options][' ~ handle ~ ']' %}
+
+                                {% if definition.type == 'boolean' %}
+                                    {{ forms.lightswitchField({
+                                        label: definition.label ?? handle,
+                                        instructions: definition.instructions ?? null,
+                                        name: inputName,
+                                        on: value,
+                                        value: '1',
+                                    }) }}
+                                {% elseif definition.type == 'number' %}
+                                    {{ forms.textField({
+                                        label: definition.label ?? handle,
+                                        instructions: definition.instructions ?? null,
+                                        name: inputName,
+                                        value: value,
+                                        type: 'number',
+                                        size: 6,
+                                        min: definition.min ?? null,
+                                        max: definition.max ?? null,
+                                    }) }}
+                                {% elseif definition.type == 'multiline' %}
+                                    {{ forms.textareaField({
+                                        label: definition.label ?? handle,
+                                        instructions: definition.instructions ?? null,
+                                        name: inputName,
+                                        value: value,
+                                        rows: 5,
+                                        class: 'code',
+                                        placeholder: definition.placeholder ?? null,
+                                    }) }}
+                                {% else %}
+                                    {{ forms.textField({
+                                        label: definition.label ?? handle,
+                                        instructions: definition.instructions ?? null,
+                                        name: inputName,
+                                        value: value,
+                                    }) }}
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+
+    <hr>
+
+    <h2>{{ "Custom dictionary"|t('redpen') }}</h2>
+    {{ forms.textareaField({
+        instructions: "Words to treat as correctly spelled, one per line. Used by the LanguageTool and AI backends."|t('redpen'),
+        name: 'dictionary',
+        value: profile.dictionary,
+        rows: 4,
+        class: 'code',
+        placeholder: 'Craft
+DDEV
+Formie',
+    }) }}
+{% endblock %}
+
+{% block details %}
+    <div class="meta">
+        {{ forms.lightswitchField({
+            label: "Default profile"|t('redpen'),
+            instructions: "Use this profile wherever nothing more specific applies."|t('redpen'),
+            name: 'isDefault',
+            on: profile.isDefault,
+            value: '1',
+        }) }}
+    </div>
+
+    <div class="meta">
+        <h3 class="first">{{ "Applies to"|t('redpen') }}</h3>
+
+        {% if isPro %}
+            {{ forms.checkboxSelectField({
+                label: "Sections"|t('redpen'),
+                instructions: "Leave all unchecked to apply regardless of section."|t('redpen'),
+                name: 'sections',
+                options: sectionOptions,
+                values: profile.sections,
+                showAllOption: false,
+            }) }}
+
+            {{ forms.checkboxSelectField({
+                label: "Sites"|t('redpen'),
+                instructions: "Leave all unchecked to apply to every site."|t('redpen'),
+                name: 'siteIds',
+                options: siteOptions,
+                values: profile.siteIds|map(id => id|string),
+                showAllOption: false,
+            }) }}
+        {% else %}
+            <div class="field">
+                <p class="light">{{ "Scoping a profile to a section or site is a RedPen Pro feature. This profile applies everywhere."|t('redpen') }}</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="meta">
+        {{ forms.textareaField({
+            label: "Skip these fields"|t('redpen'),
+            instructions: "Field handles to leave unchecked entirely, one per line."|t('redpen'),
+            name: 'excludedFields',
+            value: profile.excludedFields|join("\n"),
+            rows: 3,
+            class: 'code',
+        }) }}
+    </div>
+{% endblock %}
+
+{% js %}
+{# Hide a rule's options when it's switched off — they're noise until the rule is on. #}
+$('.redpen-rule').each(function() {
+    var $rule = $(this);
+    var $options = $rule.find('.redpen-rule-options');
+
+    if (!$options.length) {
+        return;
+    }
+
+    $rule.find('.lightswitch').first().on('change', function() {
+        $options.toggle($(this).hasClass('on'));
+    });
+});
+{% endjs %}
