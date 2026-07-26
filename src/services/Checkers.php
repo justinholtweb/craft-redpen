@@ -4,6 +4,8 @@ namespace justinholtweb\redpen\services;
 
 use craft\base\Component;
 use justinholtweb\redpen\checkers\CheckerInterface;
+use justinholtweb\redpen\checkers\LanguageToolChecker;
+use justinholtweb\redpen\checkers\LlmChecker;
 use justinholtweb\redpen\checkers\RuleEngineChecker;
 use justinholtweb\redpen\events\RegisterCheckersEvent;
 use justinholtweb\redpen\models\Settings;
@@ -38,6 +40,8 @@ class Checkers extends Component
         $event = new RegisterCheckersEvent([
             'checkers' => [
                 new RuleEngineChecker(),
+                new LanguageToolChecker(),
+                new LlmChecker(),
             ],
         ]);
 

@@ -68,6 +68,14 @@ class Settings extends Model
     public int $languageToolTimeout = 10;
 
     /**
+     * @var bool Whether to ask LanguageTool for its picky rules as well as its default set.
+     *
+     * Picky mode adds style, typography and redundancy findings on top of grammar. Off by default —
+     * it roughly doubles the findings on ordinary marketing copy, and the extra ones are opinions.
+     */
+    public bool $languageToolPicky = false;
+
+    /**
      * @var string Which LLM vendor to use for grammar review.
      */
     public string $llmProvider = self::LLM_PROVIDER_ANTHROPIC;
@@ -112,7 +120,7 @@ class Settings extends Model
         return [
             [['language', 'llmProvider', 'logLevel'], 'string'],
             [['logLevel'], 'in', 'range' => ['error', 'warning', 'info', 'debug']],
-            [['checkOnLoad', 'checkOnSave', 'blockOnError'], 'boolean'],
+            [['checkOnLoad', 'checkOnSave', 'blockOnError', 'languageToolPicky'], 'boolean'],
             [['backends'], 'each', 'rule' => ['in', 'range' => [
                 self::BACKEND_RULES,
                 self::BACKEND_LANGUAGETOOL,

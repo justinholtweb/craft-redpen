@@ -4,6 +4,7 @@ namespace justinholtweb\redpen\controllers;
 
 use Craft;
 use craft\web\Controller;
+use justinholtweb\redpen\checkers\LanguageToolChecker;
 use justinholtweb\redpen\models\Settings;
 use justinholtweb\redpen\Plugin;
 use yii\web\Response;
@@ -45,6 +46,30 @@ class SettingsController extends Controller
         Craft::$app->getSession()->setNotice(Craft::t('redpen', 'Settings saved.'));
 
         return $this->redirectToPostedUrl();
+    }
+
+    /**
+     * Confirms the configured LanguageTool server is reachable and speaks the protocol.
+     *
+     * Worth its own button: "no findings" and "the server is unreachable" look identical from the
+     * review panel, and an admin should not have to guess which one they are looking at.
+     */
+    public function actionTestLanguageTool(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+
+        $checker = Plugin::getInstance()->checkers->get(Settings::BACKEND_LANGUAGETOOL);
+
+        if (!$checker instanceof LanguageToolChecker) {
+            return $this->asFailure(Craft::t('redpen', 'The LanguageTool backend isn’t registered.'));
+        }
+
+        $result = $checker->testConnection(Craft::$app->getRequest()->getBodyParam('endpoint'));
+
+        return $result['ok']
+            ? $this->asSuccess($result['message'])
+            : $this->asFailure($result['message']);
     }
 
     /**

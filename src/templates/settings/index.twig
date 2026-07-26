@@ -120,6 +120,19 @@
         max: 120,
     }) }}
 
+    {{ forms.lightswitchField({
+        label: "Picky mode"|t('redpen'),
+        instructions: "Ask LanguageTool for its style, typography and redundancy rules too. Roughly doubles the findings on ordinary copy, and the extra ones are opinions rather than errors."|t('redpen'),
+        name: 'settings[languageToolPicky]',
+        on: settings.languageToolPicky,
+        value: '1',
+    }) }}
+
+    <div class="field">
+        <button type="button" class="btn" id="redpen-test-lt">{{ "Test connection"|t('redpen') }}</button>
+        <span id="redpen-test-lt-result" class="light" style="margin-left: 8px;"></span>
+    </div>
+
     <hr>
 
     <h2>{{ "AI grammar review"|t('redpen') }}</h2>
@@ -186,3 +199,26 @@
         value: settings.logLevel,
     }) }}
 {% endblock %}
+
+{% js %}
+$('#redpen-test-lt').on('click', function() {
+    var $button = $(this);
+    var $result = $('#redpen-test-lt-result');
+
+    $button.addClass('loading').attr('disabled', true);
+    $result.text('');
+
+    // Post the URL currently in the field, so an admin can test before saving.
+    Craft.sendActionRequest('POST', 'redpen/settings/test-language-tool', {
+        data: { endpoint: $('#languageToolEndpoint').val() }
+    }).then(function(response) {
+        $result.text(response.data.message).css('color', 'var(--success-color)');
+    }).catch(function(error) {
+        var message = (error && error.response && error.response.data && error.response.data.message)
+            || Craft.t('redpen', 'Couldn’t reach that server.');
+        $result.text(message).css('color', 'var(--error-color)');
+    }).finally(function() {
+        $button.removeClass('loading').attr('disabled', false);
+    });
+});
+{% endjs %}
