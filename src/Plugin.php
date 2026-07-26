@@ -8,16 +8,20 @@ use craft\base\ElementInterface;
 use craft\base\Plugin as BasePlugin;
 use craft\elements\Entry;
 use craft\events\DefineHtmlEvent;
+use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
 use craft\log\MonologTarget;
+use craft\services\Dashboard;
 use craft\services\UserPermissions;
 use craft\web\UrlManager;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Settings;
+use justinholtweb\redpen\services\Audits;
 use justinholtweb\redpen\web\assets\panel\PanelAsset;
+use justinholtweb\redpen\widgets\HealthWidget;
 use justinholtweb\redpen\services\Checkers;
 use justinholtweb\redpen\services\Extractors;
 use justinholtweb\redpen\services\Profiles;
@@ -28,6 +32,7 @@ use yii\base\Event;
 /**
  * RedPen — editorial QA for Craft.
  *
+ * @property-read Audits $audits
  * @property-read Review $review
  * @property-read Rules $rules
  * @property-read Extractors $extractors
@@ -65,6 +70,7 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'audits' => Audits::class,
                 'review' => Review::class,
                 'rules' => Rules::class,
                 'extractors' => Extractors::class,
@@ -84,6 +90,21 @@ class Plugin extends BasePlugin
         $this->registerProjectConfigHandlers();
         $this->registerReviewPanel();
         $this->registerSaveValidation();
+        $this->registerWidgets();
+    }
+
+    /**
+     * Adds the content-health dashboard widget.
+     */
+    private function registerWidgets(): void
+    {
+        Event::on(
+            Dashboard::class,
+            Dashboard::EVENT_REGISTER_WIDGET_TYPES,
+            function(RegisterComponentTypesEvent $event) {
+                $event->types[] = HealthWidget::class;
+            }
+        );
     }
 
     /**

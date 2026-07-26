@@ -1,0 +1,136 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = "Audits"|t('redpen') %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+] %}
+
+{% set statusColors = {
+    completed: 'green',
+    failed: 'red',
+    running: 'orange',
+    pending: 'light',
+} %}
+
+{% block content %}
+    <form method="post" accept-charset="UTF-8" class="redpen-audit-form">
+        {{ csrfInput() }}
+        <input type="hidden" name="action" value="redpen/audits/run">
+
+        <h2>{{ "Run an audit"|t('redpen') }}</h2>
+        <p class="light">{{ "Checks every entry against the style guide and stores the result, so you can see what needs attention across the whole site."|t('redpen') }}</p>
+
+        {{ forms.selectField({
+            label: "Site"|t('redpen'),
+            name: 'siteId',
+            options: siteOptions,
+        }) }}
+
+        {{ forms.checkboxSelectField({
+            label: "Sections"|t('redpen'),
+            instructions: "Leave all unchecked to audit every section."|t('redpen'),
+            name: 'sections',
+            options: sectionOptions,
+            showAllOption: false,
+        }) }}
+
+        {{ forms.selectField({
+            label: "Style profile"|t('redpen'),
+            instructions: "Resolving per entry honours your per-section assignments. Pinning one profile answers “what would this profile say about everything?”"|t('redpen'),
+            name: 'profileHandle',
+            options: profileOptions,
+        }) }}
+
+        {{ forms.textField({
+            label: "Limit"|t('redpen'),
+            instructions: "Maximum entries to check. Leave empty for all of them."|t('redpen'),
+            name: 'limit',
+            type: 'number',
+            size: 8,
+            min: 1,
+        }) }}
+
+        <div class="buttons">
+            <button type="submit" class="btn submit">{{ "Run audit"|t('redpen') }}</button>
+        </div>
+    </form>
+
+    <hr>
+
+    <h2>{{ "Past audits"|t('redpen') }}</h2>
+
+    {% if audits|length %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th>{{ "Run"|t('redpen') }}</th>
+                    <th>{{ "Scope"|t('redpen') }}</th>
+                    <th>{{ "Checked"|t('redpen') }}</th>
+                    <th>{{ "Issues"|t('redpen') }}</th>
+                    <th>{{ "Score"|t('redpen') }}</th>
+                    <th>{{ "Status"|t('redpen') }}</th>
+                    <th class="thin"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for audit in audits %}
+                    <tr data-id="{{ audit.id }}">
+                        <td>
+                            <a href="{{ url('redpen/audits/' ~ audit.id) }}">
+                                {{ audit.dateCreated|datetime('short') }}
+                            </a>
+                        </td>
+                        <td>
+                            {{ audit.siteId ? (craft.app.sites.getSiteById(audit.siteId).name ?? audit.siteId) : "All sites"|t('redpen') }}
+                            {%- if audit.profileHandle %}<div class="light code smalltext">{{ audit.profileHandle }}</div>{% endif -%}
+                        </td>
+                        <td>{{ audit.elementsChecked }} {{ "entries"|t('redpen') }}</td>
+                        <td>
+                            {%- if audit.issueCount -%}
+                                {% if audit.errorCount %}<span class="status red"></span>{{ audit.errorCount }}{% endif %}
+                                {% if audit.warningCount %}<span class="status orange"></span>{{ audit.warningCount }}{% endif %}
+                                {% if audit.noticeCount %}<span class="status"></span>{{ audit.noticeCount }}{% endif %}
+                            {%- else -%}
+                                <span class="light">—</span>
+                            {%- endif -%}
+                        </td>
+                        <td>{{ audit.score is not null ? audit.score : '—' }}</td>
+                        <td>
+                            <span class="status {{ statusColors[audit.status] ?? 'light' }}"></span>{{ audit.status|t('redpen')|title }}
+                            {% if audit.error %}<div class="light smalltext">{{ audit.error|slice(0, 90) }}</div>{% endif %}
+                        </td>
+                        <td class="thin">
+                            <a class="delete icon" title="{{ 'Delete'|t('app') }}" role="button"></a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="zilch">
+            <p>{{ "No audits yet."|t('redpen') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% js %}
+$('table.data').on('click', 'a.delete', function(e) {
+    e.preventDefault();
+    var $row = $(this).closest('tr');
+
+    if (!confirm(Craft.t('redpen', 'Delete this audit and its findings?'))) {
+        return;
+    }
+
+    Craft.sendActionRequest('POST', 'redpen/audits/delete', { data: { id: $row.data('id') } })
+        .then(function(response) {
+            Craft.cp.displayNotice(response.data.message);
+            $row.remove();
+        })
+        .catch(function(error) {
+            Craft.cp.displayError(error?.response?.data?.message);
+        });
+});
+{% endjs %}

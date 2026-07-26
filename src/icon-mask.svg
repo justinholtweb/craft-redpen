@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="RedPen">
+    <!-- Single-colour silhouette for the CP nav: text lines, a correction mark, and a pen. -->
+    <g fill="currentColor">
+        <rect x="10" y="16" width="56" height="7" rx="3.5"/>
+        <rect x="10" y="33" width="44" height="7" rx="3.5"/>
+        <rect x="10" y="50" width="52" height="7" rx="3.5"/>
+    </g>
+
+    <path d="M10 72c5-6 10-6 15 0s10 6 15 0 10-6 15 0"
+          fill="none" stroke="currentColor" stroke-width="5"
+          stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="rotate(38 74 56)" fill="currentColor">
+        <path d="M70 20h8a3 3 0 0 1 3 3v37H67V23a3 3 0 0 1 3-3z"/>
+        <path d="M67 63h14l-7 12z"/>
+    </g>
+</svg>

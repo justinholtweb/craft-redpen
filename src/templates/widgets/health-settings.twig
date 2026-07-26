@@ -1,0 +1,19 @@
+{% import "_includes/forms" as forms %}
+
+{{ forms.selectField({
+    label: "Site"|t('redpen'),
+    name: 'siteId',
+    options: siteOptions,
+    value: widget.siteId,
+}) }}
+
+{{ forms.textField({
+    label: "Trend length"|t('redpen'),
+    instructions: "How many past audits to plot."|t('redpen'),
+    name: 'trendLength',
+    value: widget.trendLength,
+    type: 'number',
+    size: 4,
+    min: 2,
+    max: 50,
+}) }}

@@ -1,0 +1,160 @@
+{% extends "_layouts/cp" %}
+
+{% set title = "Audit"|t('redpen') ~ ' — ' ~ audit.dateCreated|datetime('short') %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+    { label: "Audits"|t('redpen'), url: url('redpen/audits') },
+] %}
+
+{% set severityColors = { error: 'red', warning: 'orange', notice: 'light' } %}
+
+{% block content %}
+    {% if audit.status == 'pending' or audit.status == 'running' %}
+        <div class="pane">
+            <p>
+                <span class="status orange"></span>
+                {{ "This audit is still running. Reload for the latest."|t('redpen') }}
+                {% if audit.elementsChecked %}({{ audit.elementsChecked }} {{ "entries so far"|t('redpen') }}){% endif %}
+            </p>
+        </div>
+    {% elseif audit.status == 'failed' %}
+        <div class="pane">
+            <p><span class="status red"></span>{{ "This audit failed."|t('redpen') }}</p>
+            {% if audit.error %}<pre class="code">{{ audit.error }}</pre>{% endif %}
+        </div>
+    {% endif %}
+
+    <div class="pane" style="display: flex; gap: 36px; flex-wrap: wrap;">
+        <div>
+            <h5 class="light">{{ "Score"|t('redpen') }}</h5>
+            <div style="font-size: 30px; font-weight: 600;">{{ audit.score is not null ? audit.score : '—' }}</div>
+        </div>
+        <div>
+            <h5 class="light">{{ "Entries"|t('redpen') }}</h5>
+            <div style="font-size: 30px;">{{ audit.elementsChecked }}</div>
+        </div>
+        <div>
+            <h5 class="light">{{ "Fields"|t('redpen') }}</h5>
+            <div style="font-size: 30px;">{{ audit.fieldsChecked }}</div>
+        </div>
+        <div>
+            <h5 class="light">{{ "Issues"|t('redpen') }}</h5>
+            <div style="font-size: 30px;">{{ audit.issueCount }}</div>
+        </div>
+        <div>
+            <h5 class="light">{{ "Breakdown"|t('redpen') }}</h5>
+            <div style="line-height: 1.7;">
+                <div><span class="status red"></span>{{ audit.errorCount }} {{ "errors"|t('redpen') }}</div>
+                <div><span class="status orange"></span>{{ audit.warningCount }} {{ "warnings"|t('redpen') }}</div>
+                <div><span class="status"></span>{{ audit.noticeCount }} {{ "notices"|t('redpen') }}</div>
+            </div>
+        </div>
+        {% if audit.durationMs %}
+            <div>
+                <h5 class="light">{{ "Took"|t('redpen') }}</h5>
+                <div style="font-size: 30px;">{{ (audit.durationMs / 1000)|number_format(1) }}s</div>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if breakdown|length %}
+        <h2>{{ "By rule"|t('redpen') }}</h2>
+        <table class="data fullwidth" style="margin-bottom: 28px;">
+            <thead>
+                <tr>
+                    <th class="thin">{{ "Count"|t('redpen') }}</th>
+                    <th>{{ "Rule"|t('redpen') }}</th>
+                    <th class="thin">{{ "Severity"|t('redpen') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in breakdown %}
+                    <tr>
+                        <td class="thin"><strong>{{ row.total }}</strong></td>
+                        <td>
+                            <a href="{{ url('redpen/audits/' ~ audit.id, { ruleId: row.ruleId }) }}" class="code">{{ row.ruleId }}</a>
+                            <span class="light smalltext">{{ row.category }}</span>
+                        </td>
+                        <td class="thin"><span class="status {{ severityColors[row.severity] ?? 'light' }}"></span>{{ row.severity|title }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    {% if worst|length %}
+        <h2>{{ "Entries needing the most attention"|t('redpen') }}</h2>
+        <table class="data fullwidth" style="margin-bottom: 28px;">
+            <thead>
+                <tr>
+                    <th>{{ "Entry"|t('redpen') }}</th>
+                    <th class="thin">{{ "Errors"|t('redpen') }}</th>
+                    <th class="thin">{{ "Total"|t('redpen') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in worst %}
+                    <tr>
+                        <td>
+                            {% if row.url %}
+                                <a href="{{ row.url }}">{{ row.title }}</a>
+                            {% else %}
+                                {{ row.title }}
+                            {% endif %}
+                        </td>
+                        <td class="thin">{{ row.errors ?: '—' }}</td>
+                        <td class="thin">{{ row.total }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <h2>
+        {{ "Findings"|t('redpen') }}
+        {% if severity or ruleId %}
+            <a href="{{ url('redpen/audits/' ~ audit.id) }}" class="btn small">{{ "Clear filter"|t('redpen') }}</a>
+        {% endif %}
+    </h2>
+
+    {% if issues|length %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th class="thin"></th>
+                    <th>{{ "Entry"|t('redpen') }}</th>
+                    <th>{{ "Issue"|t('redpen') }}</th>
+                    <th>{{ "Where"|t('redpen') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for issue in issues %}
+                    {% set entry = entries[issue.elementId] ?? null %}
+                    <tr>
+                        <td class="thin"><span class="status {{ severityColors[issue.severity] ?? 'light' }}"></span></td>
+                        <td>
+                            {% if entry %}
+                                <a href="{{ entry.getCpEditUrl() }}">{{ entry.title }}</a>
+                            {% else %}
+                                <span class="light">#{{ issue.elementId }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ issue.message }}
+                            <div class="light code smalltext">{{ issue.ruleId }}</div>
+                            {% if issue.excerpt %}
+                                <div class="light smalltext" style="margin-top: 3px;">{{ issue.excerpt }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="code smalltext">{{ issue.blockPath ?: issue.fieldHandle ?: '—' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% elseif audit.status == 'completed' %}
+        <div class="zilch">
+            <p>{{ severity or ruleId ? "Nothing matches that filter."|t('redpen') : "No issues found."|t('redpen') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}
