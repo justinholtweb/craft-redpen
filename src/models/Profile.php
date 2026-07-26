@@ -1,0 +1,179 @@
+<?php
+
+namespace justinholtweb\redpen\models;
+
+use craft\base\Model;
+use craft\helpers\StringHelper;
+use justinholtweb\redpen\Plugin;
+use justinholtweb\redpen\rules\RuleInterface;
+
+/**
+ * A named house style: which rules run, at what severity, with what options.
+ *
+ * Profiles live in project config, so a style guide moves between environments with the rest of the
+ * site's configuration rather than being re-entered by hand in production.
+ */
+class Profile extends Model
+{
+    public ?int $id = null;
+    public string $name = '';
+    public string $handle = '';
+    public ?string $description = null;
+    public string $uid = '';
+
+    /**
+     * @var bool Whether this profile applies where nothing more specific is assigned.
+     */
+    public bool $isDefault = false;
+
+    /**
+     * @var array<string, array{enabled?: bool, severity?: string, options?: array<string, mixed>}>
+     *      Per-rule configuration, keyed by rule id. Rules absent here fall back to their own defaults.
+     */
+    public array $rules = [];
+
+    /**
+     * @var string[] Section handles this profile applies to. Empty means "not scoped by section".
+     */
+    public array $sections = [];
+
+    /**
+     * @var int[] Site ids this profile applies to. Empty means all sites.
+     */
+    public array $siteIds = [];
+
+    /**
+     * @var string[] Field handles to skip entirely, whatever the rules say.
+     */
+    public array $excludedFields = [];
+
+    /**
+     * @var string Words to treat as correctly spelled, one per line. Used by the network backends.
+     */
+    public string $dictionary = '';
+
+    public function defineRules(): array
+    {
+        return [
+            [['name', 'handle'], 'required'],
+            [['name', 'handle', 'description', 'dictionary'], 'string'],
+            [['handle'], 'match', 'pattern' => '/^[a-zA-Z][a-zA-Z0-9_\-]*$/', 'message' => 'Handles must start with a letter and contain only letters, numbers, hyphens and underscores.'],
+            [['isDefault'], 'boolean'],
+            [['rules', 'sections', 'siteIds', 'excludedFields'], 'safe'],
+        ];
+    }
+
+    /**
+     * Whether a rule is on in this profile.
+     */
+    public function isRuleEnabled(RuleInterface $rule): bool
+    {
+        return (bool)($this->rules[$rule->id()]['enabled'] ?? $rule->enabledByDefault());
+    }
+
+    /**
+     * The severity a rule reports at under this profile.
+     */
+    public function severityFor(RuleInterface $rule): string
+    {
+        $severity = $this->rules[$rule->id()]['severity'] ?? null;
+
+        if (!is_string($severity) || !in_array($severity, Issue::SEVERITIES, true)) {
+            return $rule->defaultSeverity();
+        }
+
+        // Blocking a save is a Pro capability. In Lite an `error` still reports, just never blocks —
+        // downgrading it here instead would hide the finding rather than soften it.
+        return $severity;
+    }
+
+    /**
+     * The options a rule runs with under this profile.
+     *
+     * @return array<string, mixed>
+     */
+    public function optionsFor(RuleInterface $rule): array
+    {
+        $configured = $this->rules[$rule->id()]['options'] ?? [];
+
+        return is_array($configured) ? $configured : [];
+    }
+
+    /**
+     * Whether a field should be checked at all under this profile.
+     */
+    public function includesField(string $fieldHandle): bool
+    {
+        return !in_array($fieldHandle, $this->excludedFields, true);
+    }
+
+    /**
+     * The rules this profile actually runs, in library order.
+     *
+     * @return RuleInterface[]
+     */
+    public function activeRules(): array
+    {
+        $active = [];
+
+        foreach (Plugin::getInstance()->rules->all() as $rule) {
+            if ($this->isRuleEnabled($rule)) {
+                $active[] = $rule;
+            }
+        }
+
+        return $active;
+    }
+
+    /**
+     * Custom dictionary words as a list.
+     *
+     * @return string[]
+     */
+    public function dictionaryWords(): array
+    {
+        if (trim($this->dictionary) === '') {
+            return [];
+        }
+
+        $words = preg_split('/[\r\n,]+/', $this->dictionary) ?: [];
+
+        return array_values(array_filter(array_map('trim', $words)));
+    }
+
+    /**
+     * Shape written to project config.
+     *
+     * @return array<string, mixed>
+     */
+    public function toProjectConfig(): array
+    {
+        return [
+            'name' => $this->name,
+            'description' => $this->description,
+            'isDefault' => $this->isDefault,
+            'rules' => $this->rules,
+            'sections' => $this->sections,
+            'siteIds' => $this->siteIds,
+            'excludedFields' => $this->excludedFields,
+            'dictionary' => $this->dictionary,
+        ];
+    }
+
+    /**
+     * A profile with every rule at its library default — what a site gets before configuring anything.
+     */
+    public static function createDefault(): self
+    {
+        $profile = new self([
+            'name' => 'Default',
+            'handle' => 'default',
+            'isDefault' => true,
+            'uid' => StringHelper::UUID(),
+        ]);
+
+        $profile->rules = Plugin::getInstance()->rules->defaults();
+
+        return $profile;
+    }
+}
