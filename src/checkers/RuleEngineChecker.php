@@ -2,11 +2,10 @@
 
 namespace justinholtweb\redpen\checkers;
 
-use Craft;
+use justinholtweb\redpen\Log;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Profile;
 use justinholtweb\redpen\models\Settings;
-use justinholtweb\redpen\Plugin;
 use justinholtweb\redpen\rules\RuleInterface;
 use justinholtweb\redpen\text\Fragment;
 use Throwable;
@@ -86,10 +85,12 @@ class RuleEngineChecker implements CheckerInterface
         try {
             return $rule->check($fragment, $profile->optionsFor($rule));
         } catch (Throwable $e) {
-            Craft::warning(
-                sprintf('Rule %s failed on %s: %s', $rule->id(), $fragment->path(), $e->getMessage()),
-                Plugin::LOG_CATEGORY,
-            );
+            Log::warning(sprintf(
+                'Rule %s failed on %s: %s',
+                $rule->id(),
+                $fragment->path(),
+                $e->getMessage(),
+            ));
 
             return [];
         }

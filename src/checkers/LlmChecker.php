@@ -6,6 +6,7 @@ use Craft;
 use JsonException;
 use justinholtweb\redpen\http\CurlHttpClient;
 use justinholtweb\redpen\http\HttpClientInterface;
+use justinholtweb\redpen\Log;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Profile;
 use justinholtweb\redpen\models\Settings;
@@ -268,7 +269,7 @@ class LlmChecker implements CheckerInterface
         try {
             $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            Craft::warning('AI review returned unparseable JSON.', Plugin::LOG_CATEGORY);
+            Log::warning('AI review returned unparseable JSON.');
 
             return [];
         }

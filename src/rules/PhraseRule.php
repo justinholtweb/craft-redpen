@@ -98,6 +98,10 @@ abstract class PhraseRule extends BaseRule
             }
         }
 
+        // Matching walks the phrase list, so findings come out in phrase order. Sort by position, since
+        // a rule's output should read in the order the reader meets it.
+        usort($issues, fn(Issue $a, Issue $b) => $a->offset <=> $b->offset);
+
         return $issues;
     }
 

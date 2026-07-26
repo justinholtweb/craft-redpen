@@ -129,6 +129,44 @@ why the whole library is testable without booting an application.
 `languageToolEndpoint`, `llmApiKey` and `llmModel` all parse env vars, so credentials stay out of
 project config.
 
+## Running it from the command line
+
+```
+php craft redpen/check                                  # everything, summary only
+php craft redpen/check --sections=news,blog --verbose    # list every finding
+php craft redpen/check --profile=houseStyle --limit=50   # pin a profile, sample the site
+php craft redpen/check --fail-on=error                   # exit non-zero if anything is broken
+php craft redpen/check --store                           # keep the run as an audit in the CP
+```
+
+`--fail-on` is the one that matters in CI: it exits non-zero when anything at that severity or worse is
+found, so a pipeline can refuse to deploy copy that breaks the style guide. Pro only.
+
+## Development
+
+```
+composer install
+composer test      # Pest
+composer phpstan   # level 5
+composer ecs       # coding standards; ecs-fix to apply
+```
+
+The suite runs without booting Craft — no database, no application, ~0.2s. That is deliberate: the text
+layer, the rule library and the response parsing are plain PHP over plain value objects, and the network
+backends sit behind `HttpClientInterface`, so the parts that carry real logic are directly reachable.
+
+The parts that genuinely need Craft — extractors reading field values, project-config profile storage,
+save-time validation, the audit query — are verified by integration runs against a local Craft install
+instead, because faking an element well enough to be meaningful costs more than it proves.
+
+To exercise the LanguageTool backend locally:
+
+```
+docker run -d -p 8010:8010 erikvl87/languagetool
+```
+
+then point `languageToolEndpoint` at it (`http://host.docker.internal:8010` from inside DDEV).
+
 ## Licence
 
 Proprietary. © Justin Holt.

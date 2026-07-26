@@ -122,7 +122,8 @@ class HealthWidget extends Widget
         $points = [];
 
         foreach ($trend as $index => $point) {
-            $x = $count > 1 ? ($index / ($count - 1)) * $width : 0;
+            // Two points is the minimum, guarded above, so `$count - 1` is never zero here.
+            $x = ($index / ($count - 1)) * $width;
             $y = $height - (($point['score'] - $min) / $span) * $height;
             $points[] = round($x, 1) . ',' . round($y, 1);
         }

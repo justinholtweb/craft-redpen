@@ -27,8 +27,13 @@ class Profile extends Model
     public bool $isDefault = false;
 
     /**
-     * @var array<string, array{enabled?: bool, severity?: string, options?: array<string, mixed>}>
-     *      Per-rule configuration, keyed by rule id. Rules absent here fall back to their own defaults.
+     * Per-rule configuration, keyed by rule id. Rules absent here fall back to their own defaults.
+     *
+     * Each entry is expected to look like `{enabled: bool, severity: string, options: array}`, but the
+     * type stays loose on purpose: this is read straight out of project config, which a human may have
+     * hand-edited. The accessors below validate each value rather than trusting the shape.
+     *
+     * @var array<string, mixed>
      */
     public array $rules = [];
 
@@ -68,7 +73,19 @@ class Profile extends Model
      */
     public function isRuleEnabled(RuleInterface $rule): bool
     {
-        return (bool)($this->rules[$rule->id()]['enabled'] ?? $rule->enabledByDefault());
+        return (bool)($this->configFor($rule)['enabled'] ?? $rule->enabledByDefault());
+    }
+
+    /**
+     * This profile's stored configuration for one rule, as an array whatever project config holds.
+     *
+     * @return array<string, mixed>
+     */
+    private function configFor(RuleInterface $rule): array
+    {
+        $config = $this->rules[$rule->id()] ?? null;
+
+        return is_array($config) ? $config : [];
     }
 
     /**
@@ -76,7 +93,7 @@ class Profile extends Model
      */
     public function severityFor(RuleInterface $rule): string
     {
-        $severity = $this->rules[$rule->id()]['severity'] ?? null;
+        $severity = $this->configFor($rule)['severity'] ?? null;
 
         if (!is_string($severity) || !in_array($severity, Issue::SEVERITIES, true)) {
             return $rule->defaultSeverity();
@@ -94,7 +111,7 @@ class Profile extends Model
      */
     public function optionsFor(RuleInterface $rule): array
     {
-        $configured = $this->rules[$rule->id()]['options'] ?? [];
+        $configured = $this->configFor($rule)['options'] ?? [];
 
         return is_array($configured) ? $configured : [];
     }

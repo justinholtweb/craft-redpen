@@ -130,6 +130,10 @@ class BrandCapitalizationRule extends BaseRule
             }
         }
 
+        // Matching walks the term list, so findings come out in term order. Sort by position, since a
+        // rule's output should read in the order the reader meets it.
+        usort($issues, fn(Issue $a, Issue $b) => $a->offset <=> $b->offset);
+
         return $issues;
     }
 

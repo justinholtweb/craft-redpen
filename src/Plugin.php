@@ -20,13 +20,13 @@ use craft\web\UrlManager;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Settings;
 use justinholtweb\redpen\services\Audits;
-use justinholtweb\redpen\web\assets\panel\PanelAsset;
-use justinholtweb\redpen\widgets\HealthWidget;
 use justinholtweb\redpen\services\Checkers;
 use justinholtweb\redpen\services\Extractors;
 use justinholtweb\redpen\services\Profiles;
 use justinholtweb\redpen\services\Review;
 use justinholtweb\redpen\services\Rules;
+use justinholtweb\redpen\web\assets\panel\PanelAsset;
+use justinholtweb\redpen\widgets\HealthWidget;
 use yii\base\Event;
 
 /**
@@ -286,11 +286,6 @@ class Plugin extends BasePlugin
 
         if ($user->getIsAdmin()) {
             $subnav['settings'] = ['label' => Craft::t('redpen', 'Settings'), 'url' => 'redpen/settings'];
-        }
-
-        // With no subnav entries the section is unreachable anyway, so hide it entirely.
-        if ($subnav === []) {
-            return null;
         }
 
         $item['subnav'] = $subnav;

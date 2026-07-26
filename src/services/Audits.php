@@ -13,7 +13,6 @@ use justinholtweb\redpen\migrations\Install;
 use justinholtweb\redpen\models\AuditConfig;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\Plugin;
-use justinholtweb\redpen\records\AuditIssueRecord;
 use justinholtweb\redpen\records\AuditRecord;
 use Throwable;
 
@@ -238,12 +237,15 @@ class Audits extends Component
      */
     public function recent(int $limit = 50): array
     {
-        return AuditRecord::find()
+        /** @var AuditRecord[] $records Yii's ActiveQuery is untyped; the query is scoped to this record. */
+        $records = AuditRecord::find()
             // `id` breaks the tie: two audits started in the same second sort arbitrarily on
             // dateCreated alone, which makes "the latest one" wrong at random.
             ->orderBy(['dateCreated' => SORT_DESC, 'id' => SORT_DESC])
             ->limit($limit)
             ->all();
+
+        return $records;
     }
 
     /**
@@ -259,7 +261,10 @@ class Audits extends Component
             $query->andWhere(['siteId' => $siteId]);
         }
 
-        return $query->one();
+        /** @var AuditRecord|null $record Yii's ActiveQuery is untyped; the query is scoped to this record. */
+        $record = $query->one();
+
+        return $record;
     }
 
     /**

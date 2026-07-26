@@ -7,6 +7,7 @@ use craft\base\Component;
 use craft\base\ElementInterface;
 use craft\db\Query;
 use craft\helpers\Db;
+use justinholtweb\redpen\Log;
 use justinholtweb\redpen\migrations\Install;
 use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Profile;
@@ -58,10 +59,7 @@ class Review extends Component
                 // have already been collected by this point.
                 $failures[$checker->handle()] = $e->getMessage();
 
-                Craft::warning(
-                    sprintf('Backend %s failed: %s', $checker->handle(), $e->getMessage()),
-                    Plugin::LOG_CATEGORY,
-                );
+                Log::warning(sprintf('Backend %s failed: %s', $checker->handle(), $e->getMessage()));
             }
         }
 
@@ -250,7 +248,7 @@ class Review extends Component
 
             return true;
         } catch (Throwable $e) {
-            Craft::warning('Could not record dismissal: ' . $e->getMessage(), Plugin::LOG_CATEGORY);
+            Log::warning('Could not record dismissal: ' . $e->getMessage());
 
             return false;
         }
