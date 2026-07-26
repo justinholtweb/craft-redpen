@@ -1,6 +1,6 @@
 # Release Notes for RedPen
 
-## 1.0.0
+## 5.0.0
 
 Initial release. Editorial QA for Craft 5: a pure-PHP house-style rule engine, with optional
 self-hosted LanguageTool and bring-your-own-key AI backends.

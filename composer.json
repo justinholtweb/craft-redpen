@@ -2,7 +2,7 @@
     "name": "justinholtweb/craft-redpen",
     "description": "Editorial QA for Craft — enforce your house style guide on every entry with banned terms, readability, accessibility and typography checks, plus optional LanguageTool and AI grammar review.",
     "type": "craft-plugin",
-    "version": "1.0.0",
+    "version": "5.0.0",
     "keywords": [
         "craft",
         "cms",

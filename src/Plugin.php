@@ -94,6 +94,25 @@ class Plugin extends BasePlugin
     }
 
     /**
+     * Removes RedPen's own project-config key on uninstall.
+     *
+     * The install migration drops the tables, but style profiles live in project config under a
+     * top-level `redpen` key that Craft knows nothing about — it only clears `plugins.redpen`. Without
+     * this the key outlives the plugin: it shows up in every `project-config/diff` on every environment
+     * from then on, and reinstalling silently resurrects the old profiles instead of giving the site a
+     * fresh default.
+     */
+    public function afterUninstall(): void
+    {
+        parent::afterUninstall();
+
+        Craft::$app->getProjectConfig()->remove(
+            Profiles::CONFIG_ROOT,
+            'Remove RedPen’s style profiles',
+        );
+    }
+
+    /**
      * Adds the content-health dashboard widget.
      */
     private function registerWidgets(): void

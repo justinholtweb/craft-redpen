@@ -21,9 +21,14 @@ use Throwable;
 class Profiles extends Component
 {
     /**
+     * The plugin's own top-level project-config key. Removed wholesale on uninstall.
+     */
+    public const CONFIG_ROOT = 'redpen';
+
+    /**
      * Root project-config path. Profiles live at `redpen.profiles.<uid>`.
      */
-    public const CONFIG_PATH = 'redpen.profiles';
+    public const CONFIG_PATH = self::CONFIG_ROOT . '.profiles';
 
     /** @var array<string, Profile>|null Keyed by uid. */
     private ?array $profiles = null;
