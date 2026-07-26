@@ -1,0 +1,19 @@
+{# The review panel, injected into the element edit sidebar. #}
+<div class="redpen-panel"
+     data-redpen-panel
+     data-element-id="{{ elementId }}"
+     data-site-id="{{ siteId }}"
+     data-check-on-load="{{ checkOnLoad ? '1' : '' }}"
+     data-can-dismiss="{{ canDismiss ? '1' : '' }}">
+
+    <div data-redpen-body>
+        <div class="redpen-panel__empty">
+            {{ "Not checked yet."|t('redpen') }}
+        </div>
+    </div>
+
+    <div class="redpen-panel__footer">
+        <button type="button" class="btn small" data-redpen-check>{{ "Check now"|t('redpen') }}</button>
+        <a class="redpen-panel__timing" href="{{ url('redpen/rules') }}">{{ "Rules"|t('redpen') }}</a>
+    </div>
+</div>

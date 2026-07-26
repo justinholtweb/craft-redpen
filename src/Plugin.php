@@ -3,14 +3,21 @@
 namespace justinholtweb\redpen;
 
 use Craft;
+use craft\base\Element;
+use craft\base\ElementInterface;
 use craft\base\Plugin as BasePlugin;
+use craft\elements\Entry;
+use craft\events\DefineHtmlEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\helpers\Html;
 use craft\helpers\UrlHelper;
 use craft\log\MonologTarget;
 use craft\services\UserPermissions;
 use craft\web\UrlManager;
+use justinholtweb\redpen\models\Issue;
 use justinholtweb\redpen\models\Settings;
+use justinholtweb\redpen\web\assets\panel\PanelAsset;
 use justinholtweb\redpen\services\Checkers;
 use justinholtweb\redpen\services\Extractors;
 use justinholtweb\redpen\services\Profiles;
@@ -75,6 +82,128 @@ class Plugin extends BasePlugin
         $this->registerCpUrlRules();
         $this->registerPermissions();
         $this->registerProjectConfigHandlers();
+        $this->registerReviewPanel();
+        $this->registerSaveValidation();
+    }
+
+    /**
+     * Adds the review panel to the entry edit sidebar.
+     */
+    private function registerReviewPanel(): void
+    {
+        Event::on(
+            Entry::class,
+            Element::EVENT_DEFINE_SIDEBAR_HTML,
+            function(DefineHtmlEvent $event) {
+                /** @var Entry $entry */
+                $entry = $event->sender;
+
+                // An unsaved element has no id to review against, and the panel leans on Craft's
+                // autosaved draft to see current content — so there is nothing useful to show yet.
+                if ($entry->id === null) {
+                    return;
+                }
+
+                if (!Craft::$app->getUser()->checkPermission(self::PERMISSION_REVIEW)) {
+                    return;
+                }
+
+                /** @var Settings $settings */
+                $settings = $this->getSettings();
+                $view = Craft::$app->getView();
+                $view->registerAssetBundle(PanelAsset::class);
+
+                $panel = $view->renderTemplate('redpen/_panel', [
+                    'elementId' => $entry->id,
+                    'siteId' => $entry->siteId,
+                    'checkOnLoad' => $settings->checkOnLoad,
+                    'canDismiss' => Craft::$app->getElements()->canSave($entry, Craft::$app->getUser()->getIdentity()),
+                ]);
+
+                $event->html .= Html::tag('fieldset', Html::tag('legend', Craft::t('redpen', 'RedPen'), [
+                    'class' => 'h6',
+                ]) . $panel);
+            }
+        );
+    }
+
+    /**
+     * Evaluates content on save, and blocks the save when configured to.
+     */
+    private function registerSaveValidation(): void
+    {
+        Event::on(
+            Entry::class,
+            Element::EVENT_AFTER_VALIDATE,
+            function(Event $event) {
+                /** @var Entry $entry */
+                $entry = $event->sender;
+
+                if (!$this->shouldValidateOnSave($entry)) {
+                    return;
+                }
+
+                $result = $this->review->reviewElement($entry);
+
+                if (!$result->hasBlockingIssues()) {
+                    return;
+                }
+
+                /** @var Settings $settings */
+                $settings = $this->getSettings();
+
+                if (!$settings->blockOnError) {
+                    // Reported but not enforced, so the plugin does not refuse work it was not told to
+                    // refuse. Always logged; flashed only when there is a session to flash to — a save
+                    // during `resave/entries` or a queue job has no session, and asking for one there
+                    // throws.
+                    $message = Craft::t('redpen', 'RedPen found {count} issues that need attention.', [
+                        'count' => $result->countAt(Issue::SEVERITY_ERROR),
+                    ]);
+
+                    Craft::info(sprintf('Entry %d: %s', $entry->id ?? 0, $message), self::LOG_CATEGORY);
+
+                    if (!Craft::$app->getRequest()->getIsConsoleRequest()) {
+                        Craft::$app->getSession()->setNotice($message);
+                    }
+
+                    return;
+                }
+
+                foreach ($result->issues as $issue) {
+                    if ($issue->severity !== Issue::SEVERITY_ERROR) {
+                        continue;
+                    }
+
+                    // Attribute the error to the field it came from so it renders inline where the
+                    // editor can act on it, rather than only in the summary at the top.
+                    $entry->addError($issue->fieldHandle() ?: 'title', $issue->message);
+                }
+            }
+        );
+    }
+
+    /**
+     * Whether a save-time review should run for this element.
+     */
+    private function shouldValidateOnSave(ElementInterface $element): bool
+    {
+        /** @var Settings $settings */
+        $settings = $this->getSettings();
+
+        if (!$this->isPro() || !$settings->checkOnSave) {
+            return false;
+        }
+
+        // Drafts and revisions are work in progress and history respectively; blocking either would
+        // make the editor unusable. Propagating and resaving are Craft's own bulk operations, where the
+        // content has already been reviewed on the originating save.
+        if ($element->getIsDraft() || $element->getIsRevision() || $element->propagating || $element->resaving) {
+            return false;
+        }
+
+        // Only content going live gets held to the style guide.
+        return $element->enabled && $element->getEnabledForSite();
     }
 
     /**

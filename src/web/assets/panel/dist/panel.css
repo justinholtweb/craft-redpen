@@ -1,0 +1,169 @@
+/* RedPen review panel */
+
+.redpen-panel {
+    font-size: 13px;
+}
+
+.redpen-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.redpen-panel__score {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.redpen-panel__score-value {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.redpen-panel__score--good { color: var(--success-color, #00b007); }
+.redpen-panel__score--fair { color: var(--warning-color, #ff9a00); }
+.redpen-panel__score--poor { color: var(--error-color, #cf1124); }
+
+.redpen-panel__counts {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.redpen-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.redpen-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+.redpen-dot--error { background: var(--error-color, #cf1124); }
+.redpen-dot--warning { background: var(--warning-color, #ff9a00); }
+.redpen-dot--notice { background: var(--medium-text-color, #8f98a3); }
+
+.redpen-panel__issues {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 460px;
+    overflow-y: auto;
+}
+
+.redpen-issue {
+    padding: 9px 0;
+    border-top: 1px solid var(--hairline-color, #e3e5e8);
+}
+
+.redpen-issue:first-child {
+    border-top: 0;
+}
+
+.redpen-issue__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+}
+
+.redpen-issue__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.redpen-issue__message {
+    line-height: 1.4;
+}
+
+.redpen-issue__meta {
+    color: var(--medium-text-color, #8f98a3);
+    font-size: 11px;
+    margin-top: 3px;
+    word-break: break-word;
+}
+
+.redpen-issue__excerpt {
+    margin-top: 5px;
+    padding: 5px 7px;
+    background: var(--gray-050, #f5f6f7);
+    border-radius: 3px;
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.redpen-issue__actions {
+    margin-top: 6px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.redpen-issue__action {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 11px;
+    color: var(--link-color, #0b69a3);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.redpen-issue__action:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.redpen-issue--dismissing {
+    opacity: 0.45;
+}
+
+.redpen-panel__empty {
+    color: var(--medium-text-color, #8f98a3);
+    padding: 6px 0;
+}
+
+.redpen-panel__failures {
+    margin-top: 10px;
+    padding: 7px 9px;
+    background: var(--gray-050, #f5f6f7);
+    border-left: 3px solid var(--warning-color, #ff9a00);
+    border-radius: 3px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.redpen-panel__footer {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.redpen-panel__timing {
+    color: var(--medium-text-color, #8f98a3);
+    font-size: 11px;
+}
+
+/* Transient flash on the field a finding belongs to. */
+.redpen-target-flash {
+    animation: redpen-flash 1.6s ease-out;
+    border-radius: 4px;
+}
+
+@keyframes redpen-flash {
+    0%, 55% { box-shadow: 0 0 0 3px rgba(255, 154, 0, 0.55); }
+    100% { box-shadow: 0 0 0 3px rgba(255, 154, 0, 0); }
+}
