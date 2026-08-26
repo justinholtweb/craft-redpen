@@ -72,7 +72,10 @@ class AuditsController extends Controller
 
         $config = new AuditConfig([
             'siteId' => $request->getBodyParam('siteId') ? (int)$request->getBodyParam('siteId') : null,
-            'sections' => array_values((array)$request->getBodyParam('sections', [])),
+            'sections' => array_values(array_filter(
+                (array)$request->getBodyParam('sections', []),
+                static fn($h) => is_string($h) && $h !== '',
+            )),
             'profileHandle' => $request->getBodyParam('profileHandle') ?: null,
             'limit' => $request->getBodyParam('limit') ? (int)$request->getBodyParam('limit') : null,
         ]);

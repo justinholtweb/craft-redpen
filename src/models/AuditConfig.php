@@ -61,7 +61,13 @@ class AuditConfig extends Model
     {
         return new self([
             'siteId' => isset($data['siteId']) ? (int)$data['siteId'] : null,
-            'sections' => is_array($data['sections'] ?? null) ? array_values($data['sections']) : [],
+            // Craft's checkbox groups post a hidden empty value, so an all-unchecked list
+            // arrives as `['']`. Left in, it becomes `section([''])`, which matches nothing
+            // and aborts the query — the opposite of the documented "leave all unchecked to
+            // audit every section".
+            'sections' => is_array($data['sections'] ?? null)
+                ? array_values(array_filter($data['sections'], static fn($h) => is_string($h) && $h !== ''))
+                : [],
             'profileHandle' => ($data['profileHandle'] ?? null) ?: null,
             'limit' => isset($data['limit']) && $data['limit'] !== null ? (int)$data['limit'] : null,
         ]);

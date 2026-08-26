@@ -71,12 +71,15 @@ class Audits extends Component
             $this->execute($record, $config, $progress);
         } catch (Throwable $e) {
             $record->status = AuditRecord::STATUS_FAILED;
-            $record->error = $e->getMessage();
+            // Some exceptions (QueryAbortedException among them) carry no message at all, which
+            // left both the record and the log saying only "failed".
+            $message = $e->getMessage() !== '' ? $e->getMessage() : get_class($e);
+            $record->error = $message;
             $record->durationMs = (int)round((microtime(true) - $started) * 1000);
             $record->dateFinished = Db::prepareDateForDb(new \DateTime());
             $record->save(false);
 
-            Craft::error('Audit ' . $auditId . ' failed: ' . $e->getMessage(), Plugin::LOG_CATEGORY);
+            Craft::error('Audit ' . $auditId . ' failed: ' . $message, Plugin::LOG_CATEGORY);
 
             throw $e;
         }
