@@ -1,6 +1,6 @@
 # Release Notes for RedPen
 
-## Unreleased
+## 5.1.0 - 2026-12-16
 
 ### Added
 
