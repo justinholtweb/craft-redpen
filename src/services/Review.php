@@ -168,7 +168,7 @@ class Review extends Component
      */
     private function removeDismissed(array $issues, ElementInterface $element): array
     {
-        if ($issues === [] || $element->id === null) {
+        if ($issues === [] || $this->dismissalElementId($element) === null) {
             return $issues;
         }
 
@@ -194,7 +194,7 @@ class Review extends Component
                 ->select(['textHash'])
                 ->from([Install::TABLE_IGNORES])
                 ->where([
-                    'elementId' => $element->id,
+                    'elementId' => $this->dismissalElementId($element),
                     'siteId' => $element->siteId,
                 ])
                 ->column();
@@ -228,17 +228,28 @@ class Review extends Component
     }
 
     /**
+     * The element id dismissals are stored under.
+     *
+     * Drafts get their own element ids, and the panel checks whichever draft is being edited. Keying by
+     * the canonical entry keeps a dismissal in force across drafts and after a draft is applied.
+     */
+    private function dismissalElementId(ElementInterface $element): ?int
+    {
+        return $element->getCanonicalId();
+    }
+
+    /**
      * Records an editor's dismissal of one issue.
      */
     public function dismiss(ElementInterface $element, string $ruleId, string $textHash, ?string $note = null): bool
     {
-        if ($element->id === null) {
+        if ($this->dismissalElementId($element) === null) {
             return false;
         }
 
         try {
             Db::upsert(Install::TABLE_IGNORES, [
-                'elementId' => $element->id,
+                'elementId' => $this->dismissalElementId($element),
                 'siteId' => $element->siteId,
                 'ruleId' => $ruleId,
                 'textHash' => $textHash,
@@ -259,13 +270,13 @@ class Review extends Component
      */
     public function undismiss(ElementInterface $element, string $textHash): bool
     {
-        if ($element->id === null) {
+        if ($this->dismissalElementId($element) === null) {
             return false;
         }
 
         try {
             Db::delete(Install::TABLE_IGNORES, [
-                'elementId' => $element->id,
+                'elementId' => $this->dismissalElementId($element),
                 'siteId' => $element->siteId,
                 'textHash' => $textHash,
             ]);

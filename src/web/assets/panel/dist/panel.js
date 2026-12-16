@@ -70,24 +70,34 @@
         }
 
         if (!editor) {
-            return Promise.resolve();
+            return Promise.resolve(null);
         }
 
-        // Craft has renamed this over time; try what is there and give up quietly if none of it is.
-        var save = editor.saveDraft || editor.checkForm || null;
+        // The editor may have moved to a provisional draft since the page rendered (e.g. on the first
+        // edit), so read its element id after saving rather than trusting the one in the panel markup.
+        var currentId = function() {
+            var id = editor.settings && editor.settings.elementId;
+            return id ? id : null;
+        };
 
-        if (typeof save !== 'function') {
-            return Promise.resolve();
-        }
+        // checkForm() saves only when the form differs from what was last saved, so an untouched
+        // entry stays untouched; saveDraft() always saves and would mark it "Edited" (issue #2).
+        // Passing saveDraft=true makes it save even where autosave is off, so the check sees edits.
+        var result;
 
         try {
-            var result = save.call(editor);
-            return (result && typeof result.then === 'function')
-                ? result.catch(function() {})
-                : Promise.resolve();
+            if (typeof editor.checkForm === 'function') {
+                result = editor.checkForm(false, true);
+            } else if (typeof editor.saveDraft === 'function') {
+                result = editor.saveDraft();
+            }
         } catch (e) {
-            return Promise.resolve();
+            result = null;
         }
+
+        return Promise.resolve(result)
+            .catch(function() {})
+            .then(currentId);
     };
 
     RedPenPanel.prototype.check = function() {
@@ -100,7 +110,13 @@
         this.running = true;
         this.$button.addClass('loading').attr('disabled', true);
 
-        this.flushDraft().then(function() {
+        this.flushDraft().then(function(editorElementId) {
+            // Follow the editor onto its draft. Dismissals are keyed by the canonical entry server-side,
+            // so dismissing from a draft and from the entry itself land in the same place.
+            if (editorElementId) {
+                self.elementId = editorElementId;
+            }
+
             return Craft.sendActionRequest('POST', 'redpen/review/check', {
                 data: {
                     elementId: self.elementId,
