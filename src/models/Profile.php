@@ -57,6 +57,19 @@ class Profile extends Model
      */
     public string $dictionary = '';
 
+    /**
+     * The list key for the custom dictionary in `$liveLists`.
+     */
+    public const DICTIONARY_LIST = 'dictionary';
+
+    /**
+     * @var array<string, string> Lists editors maintain in the database, keyed by list key (see
+     * `ruleListKey()` and `DICTIONARY_LIST`). Not part of project config: these are added to the
+     * project-config lists at read time, so production can change them while the profile itself stays
+     * locked.
+     */
+    public array $liveLists = [];
+
     public function defineRules(): array
     {
         return [
@@ -112,8 +125,60 @@ class Profile extends Model
     public function optionsFor(RuleInterface $rule): array
     {
         $configured = $this->configFor($rule)['options'] ?? [];
+        $options = is_array($configured) ? $configured : [];
 
-        return is_array($configured) ? $configured : [];
+        foreach ($rule->options() as $handle => $definition) {
+            if (!($definition['liveList'] ?? false)) {
+                continue;
+            }
+
+            $live = $this->liveLists[self::ruleListKey($rule->id(), (string)$handle)] ?? '';
+
+            if (trim($live) === '') {
+                continue;
+            }
+
+            // Live lines go after the project-config ones, so when both name the same term the
+            // editors' version wins: they are the ones keeping the list current.
+            $base = self::listToText($options[$handle] ?? ($definition['default'] ?? ''));
+            $options[$handle] = trim($base) === '' ? $live : $base . "\n" . $live;
+        }
+
+        return $options;
+    }
+
+    /**
+     * The `$liveLists` key for one of a rule's live-list options.
+     */
+    public static function ruleListKey(string $ruleId, string $optionHandle): string
+    {
+        return 'rule:' . $ruleId . '.' . $optionHandle;
+    }
+
+    /**
+     * A stored list option as newline-separated text.
+     *
+     * The editor writes text, but a hand-edited project config may hold a `term => replacement` map
+     * instead, which the phrase rules also accept. Flatten it so a live list can be appended.
+     */
+    private static function listToText(mixed $value): string
+    {
+        if (!is_array($value)) {
+            return is_scalar($value) ? (string)$value : '';
+        }
+
+        $lines = [];
+
+        foreach ($value as $term => $replacement) {
+            if (is_array($replacement)) {
+                $replacement = implode('|', array_map('strval', $replacement));
+            }
+
+            $replacement = trim((string)$replacement);
+            $lines[] = $replacement === '' ? (string)$term : $term . ' => ' . $replacement;
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
@@ -149,13 +214,15 @@ class Profile extends Model
      */
     public function dictionaryWords(): array
     {
-        if (trim($this->dictionary) === '') {
+        $source = $this->dictionary . "\n" . ($this->liveLists[self::DICTIONARY_LIST] ?? '');
+
+        if (trim($source) === '') {
             return [];
         }
 
-        $words = preg_split('/[\r\n,]+/', $this->dictionary) ?: [];
+        $words = preg_split('/[\r\n,]+/', $source) ?: [];
 
-        return array_values(array_filter(array_map('trim', $words)));
+        return array_values(array_unique(array_filter(array_map('trim', $words))));
     }
 
     /**

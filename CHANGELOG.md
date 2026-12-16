@@ -1,5 +1,27 @@
 # Release Notes for RedPen
 
+## Unreleased
+
+### Added
+
+- **Term lists can be edited on production** ([#3](https://github.com/justinholtweb/craft-redpen/issues/3)).
+  Each style profile has a Term lists page where anyone with *Manage style profiles* can add to the
+  banned-terms list, the brand-capitalisation list and the custom dictionary in any environment.
+  These lists are stored in the database and checked as well as the profile's project-config lists;
+  rule settings stay in project config. Where `allowAdminChanges` is off, the profile pages now lead
+  to the Term lists page instead of a form that couldn't save.
+- Rules can opt a `multiline` option into this with `'liveList' => true`.
+
+### Fixed
+
+- **"Show me" did nothing for a field on another tab** ([#1](https://github.com/justinholtweb/craft-redpen/issues/1)).
+  The panel now switches to the field's tab before scrolling to it.
+- **"Check now" marked unchanged entries as "Edited"** ([#2](https://github.com/justinholtweb/craft-redpen/issues/2)).
+  It now saves a draft only when the form has changed. It also checks the draft the editor is on,
+  so a first edit is reviewed rather than the saved entry.
+- Dismissals are now stored against the entry rather than the draft they were made on, so they
+  survive the draft being applied. Dismissing requires permission to save the entry itself.
+
 ## 5.0.1 - 2026-08-26
 
 ### Fixed

@@ -31,12 +31,24 @@ class ProfilesController extends Controller
             'profiles' => $plugin->profiles->all(),
             'isPro' => $plugin->isPro(),
             'ruleCount' => count($plugin->rules->all()),
+            'allowAdminChanges' => $this->adminChangesAllowed(),
         ]);
     }
 
     public function actionEdit(?string $handle = null, ?Profile $profile = null): Response
     {
         $plugin = Plugin::getInstance();
+
+        // Profiles are project config, which is read-only where admin changes are off. The term lists
+        // are the part that can still change there, so send editors to them instead of a form that
+        // would fail on save.
+        if (!$this->adminChangesAllowed()) {
+            if ($handle === null) {
+                throw new ForbiddenHttpException('Style profiles can’t be created in this environment.');
+            }
+
+            return $this->redirect('redpen/profiles/' . $handle . '/terms');
+        }
 
         if ($profile === null) {
             if ($handle !== null) {
@@ -72,6 +84,7 @@ class ProfilesController extends Controller
     public function actionSave(): ?Response
     {
         $this->requirePostRequest();
+        $this->requireAdminChanges();
 
         $request = Craft::$app->getRequest();
         $plugin = Plugin::getInstance();
@@ -111,6 +124,7 @@ class ProfilesController extends Controller
     {
         $this->requirePostRequest();
         $this->requireAcceptsJson();
+        $this->requireAdminChanges();
 
         $uid = (string)Craft::$app->getRequest()->getRequiredBodyParam('uid');
         $plugin = Plugin::getInstance();
@@ -129,6 +143,90 @@ class ProfilesController extends Controller
         $plugin->profiles->delete($profile);
 
         return $this->asSuccess(Craft::t('redpen', 'Style profile deleted.'));
+    }
+
+    /**
+     * The term lists editors maintain in the database, which can change in any environment.
+     */
+    public function actionTerms(string $handle): Response
+    {
+        $plugin = Plugin::getInstance();
+        $profile = $plugin->profiles->getByHandle($handle);
+
+        if ($profile === null) {
+            throw new NotFoundHttpException('Style profile not found.');
+        }
+
+        $lists = [];
+
+        foreach ($plugin->termLists->definitions() as $key => $definition) {
+            $rule = $definition['ruleId'] !== null ? $plugin->rules->get($definition['ruleId']) : null;
+
+            if ($rule !== null) {
+                $configured = $profile->rules[$rule->id()]['options'][$definition['option']] ?? '';
+                $base = is_string($configured) ? $configured : '';
+                $enabled = $profile->isRuleEnabled($rule);
+            } else {
+                $base = $profile->dictionary;
+                $enabled = true;
+            }
+
+            $lists[$key] = $definition + [
+                'value' => $profile->liveLists[$key] ?? '',
+                'base' => trim($base),
+                'enabled' => $enabled,
+            ];
+        }
+
+        return $this->renderTemplate('redpen/profiles/_terms', [
+            'profile' => $profile,
+            'lists' => $lists,
+            'canEditProfile' => $this->adminChangesAllowed(),
+        ]);
+    }
+
+    public function actionSaveTerms(): ?Response
+    {
+        $this->requirePostRequest();
+
+        $request = Craft::$app->getRequest();
+        $plugin = Plugin::getInstance();
+        $profile = $plugin->profiles->getByUid((string)$request->getRequiredBodyParam('uid'));
+
+        if ($profile === null) {
+            throw new NotFoundHttpException('Style profile not found.');
+        }
+
+        $posted = $request->getBodyParam('lists', []);
+        $lists = [];
+
+        foreach (is_array($posted) ? $posted : [] as $key => $terms) {
+            if (is_string($terms)) {
+                $lists[(string)$key] = $terms;
+            }
+        }
+
+        if (!$plugin->termLists->save($profile->uid, $lists)) {
+            Craft::$app->getSession()->setError(Craft::t('redpen', 'Couldn’t save term lists.'));
+
+            return null;
+        }
+
+        Craft::$app->getSession()->setNotice(Craft::t('redpen', 'Term lists saved.'));
+
+        return $this->redirectToPostedUrl();
+    }
+
+    private function adminChangesAllowed(): bool
+    {
+        return Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
+    }
+
+    private function requireAdminChanges(): void
+    {
+        if (!$this->adminChangesAllowed()) {
+            throw new ForbiddenHttpException('Style profiles can’t be changed in this environment.');
+        }
     }
 
     /**

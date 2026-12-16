@@ -50,6 +50,19 @@ one teaches people to ignore the plugin.
 Every rule can be enabled, disabled, re-severitied and configured per profile, and profiles can be
 scoped to a section, a site, or both.
 
+### Term lists on production
+
+Profiles live in project config, so they travel between environments and are read-only wherever
+`allowAdminChanges` is off. Term lists are different: proofers keep them current the way they keep
+content current. Each profile therefore has a **Term lists** page, open to anyone with *Manage style
+profiles*, where the banned-terms list, the brand-capitalisation list and the custom dictionary can
+be extended in any environment.
+
+Those additions are stored in the database of the environment they are made in, and checked as well
+as the profile's own project-config lists. Where both name the same term, the Term lists version
+wins. Rule on/off and severity stay in project config. Third-party rules can offer the same thing
+for a `multiline` option by setting `'liveList' => true` on it.
+
 ## Severities
 
 - **Notice** — recorded and shown, never in the way.

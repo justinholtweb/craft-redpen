@@ -1,0 +1,50 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = "Term lists"|t('redpen') %}
+{% set fullPageForm = true %}
+
+{% set crumbs = [
+    { label: "RedPen"|t('redpen'), url: url('redpen') },
+    { label: "Style profiles"|t('redpen'), url: url('redpen/profiles') },
+    canEditProfile
+        ? { label: profile.name, url: url('redpen/profiles/' ~ profile.handle) }
+        : { label: profile.name, url: url('redpen/profiles/' ~ profile.handle ~ '/terms') },
+] %}
+
+{% block content %}
+    <input type="hidden" name="action" value="redpen/profiles/save-terms">
+    <input type="hidden" name="uid" value="{{ profile.uid }}">
+    {{ redirectInput('redpen/profiles/' ~ profile.handle ~ '/terms') }}
+
+    <p class="light">
+        {{ "These lists are saved in this environment’s database, so you can keep them current on a live site. Terms you add here are checked as well as the profile’s own list, which is saved in project config and changes only when developers deploy."|t('redpen') }}
+    </p>
+
+    {% for key, list in lists %}
+        <hr>
+
+        {% if not list.enabled %}
+            <p class="warning with-icon">
+                {{ "This rule is off in this profile, so these terms aren’t checked yet."|t('redpen') }}
+            </p>
+        {% endif %}
+
+        {{ forms.textareaField({
+            label: list.label|t('redpen'),
+            instructions: list.instructions ? list.instructions|t('redpen') : null,
+            name: 'lists[' ~ key ~ ']',
+            value: list.value,
+            rows: 8,
+            class: 'code',
+            placeholder: list.placeholder,
+        }) }}
+
+        {% if list.base %}
+            <details class="field">
+                <summary class="light smalltext">{{ "Also checked: the profile’s own list, from project config"|t('redpen') }}</summary>
+                <pre class="code smalltext" style="white-space: pre-wrap; margin-top: 8px;">{{ list.base }}</pre>
+            </details>
+        {% endif %}
+    {% endfor %}
+{% endblock %}

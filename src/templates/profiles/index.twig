@@ -7,7 +7,7 @@
     { label: "RedPen"|t('redpen'), url: url('redpen') },
 ] %}
 
-{% if isPro or not profiles|length %}
+{% if allowAdminChanges and (isPro or not profiles|length) %}
     {% set actionButton %}
         <a href="{{ url('redpen/profiles/new') }}" class="btn submit add icon">{{ "New profile"|t('redpen') }}</a>
     {% endset %}
@@ -22,6 +22,7 @@
                     <th>{{ "Rules on"|t('redpen') }}</th>
                     <th>{{ "Applies to"|t('redpen') }}</th>
                     <th class="thin"></th>
+                    <th class="thin"></th>
                 </tr>
             </thead>
             <tbody>
@@ -32,7 +33,11 @@
                     {% endfor %}
                     <tr data-uid="{{ profile.uid }}">
                         <td>
-                            <a href="{{ url('redpen/profiles/' ~ profile.handle) }}">{{ profile.name }}</a>
+                            {% if allowAdminChanges %}
+                                <a href="{{ url('redpen/profiles/' ~ profile.handle) }}">{{ profile.name }}</a>
+                            {% else %}
+                                <a href="{{ url('redpen/profiles/' ~ profile.handle ~ '/terms') }}">{{ profile.name }}</a>
+                            {% endif %}
                             {% if profile.isDefault %}
                                 <span class="status-label status-label--green"><span class="status green"></span>{{ "Default"|t('redpen') }}</span>
                             {% endif %}
@@ -59,7 +64,10 @@
                             {%- endif -%}
                         </td>
                         <td class="thin">
-                            {% if profiles|length > 1 %}
+                            <a href="{{ url('redpen/profiles/' ~ profile.handle ~ '/terms') }}">{{ "Term lists"|t('redpen') }}</a>
+                        </td>
+                        <td class="thin">
+                            {% if allowAdminChanges and profiles|length > 1 %}
                                 <a class="delete icon" title="{{ 'Delete'|t('app') }}" role="button"></a>
                             {% endif %}
                         </td>

@@ -123,9 +123,12 @@
                                         max: definition.max ?? null,
                                     }) }}
                                 {% elseif definition.type == 'multiline' %}
+                                    {% set liveNote = (definition.liveList ?? false) and not isNew
+                                        ? "Editors can add to this list on any environment from the profile’s [Term lists]({url}) page."|t('redpen', { url: url('redpen/profiles/' ~ profile.handle ~ '/terms') })
+                                        : null %}
                                     {{ forms.textareaField({
                                         label: definition.label ?? handle,
-                                        instructions: definition.instructions ?? null,
+                                        instructions: [definition.instructions ?? null, liveNote]|filter(v => v)|join(' '),
                                         name: inputName,
                                         value: value,
                                         rows: 5,
@@ -152,7 +155,8 @@
 
     <h2>{{ "Custom dictionary"|t('redpen') }}</h2>
     {{ forms.textareaField({
-        instructions: "Words to treat as correctly spelled, one per line. Used by the LanguageTool and AI backends."|t('redpen'),
+        instructions: "Words to treat as correctly spelled, one per line. Used by the LanguageTool and AI backends."|t('redpen')
+            ~ (isNew ? '' : ' ' ~ "Editors can add to this list on any environment from the profile’s [Term lists]({url}) page."|t('redpen', { url: url('redpen/profiles/' ~ profile.handle ~ '/terms') })),
         name: 'dictionary',
         value: profile.dictionary,
         rows: 4,

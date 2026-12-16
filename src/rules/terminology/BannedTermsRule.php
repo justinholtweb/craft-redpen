@@ -41,6 +41,8 @@ class BannedTermsRule extends PhraseRule
         return [
             'terms' => [
                 'type' => 'multiline',
+                // Editors can add to this list on production; see Profile::optionsFor().
+                'liveList' => true,
                 'label' => 'Terms',
                 'instructions' => 'One per line. “utilize => use” suggests a replacement; a bare '
                     . '“synergy” flags it without one. Lines starting with # are ignored.',

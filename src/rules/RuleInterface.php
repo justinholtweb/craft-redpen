@@ -69,6 +69,10 @@ interface RuleInterface
      *
      * Drives the profile editor UI and the defaults merged into `check()`.
      *
+     * A `multiline` option may also set `'liveList' => true`. Its project-config value then becomes the
+     * base list, and lines editors add on the profile's Term lists page (stored in the database, so
+     * they can be changed on production) are appended to it before `check()` runs.
+     *
      * @return array<string, array<string, mixed>>
      */
     public function options(): array;

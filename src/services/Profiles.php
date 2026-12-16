@@ -16,7 +16,8 @@ use Throwable;
  * Style profiles, stored in project config.
  *
  * Project config rather than a table, so a style guide travels with the rest of a site's configuration
- * instead of being re-entered by hand in every environment.
+ * instead of being re-entered by hand in every environment. The exception is term lists editors keep
+ * current on production, which live in the database; see TermLists.
  */
 class Profiles extends Component
 {
@@ -59,6 +60,7 @@ class Profiles extends Component
         }
 
         $config = Craft::$app->getProjectConfig()->get(self::CONFIG_PATH) ?? [];
+        $liveLists = Plugin::getInstance()->termLists->all();
         $profiles = [];
 
         foreach ($config as $uid => $row) {
@@ -67,6 +69,7 @@ class Profiles extends Component
             }
 
             $profiles[$uid] = $this->fromConfig((string)$uid, $row);
+            $profiles[$uid]->liveLists = $liveLists[(string)$uid] ?? [];
         }
 
         return $this->profiles = $profiles;
@@ -214,6 +217,13 @@ class Profiles extends Component
 
     public function handleDeletedProfile(ConfigEvent $event): void
     {
+        // Runs wherever the deletion is applied, so each environment drops its own live term lists.
+        $uid = $event->tokenMatches[0] ?? null;
+
+        if (is_string($uid) && $uid !== '') {
+            Plugin::getInstance()->termLists->deleteForProfile($uid);
+        }
+
         $this->profiles = null;
     }
 

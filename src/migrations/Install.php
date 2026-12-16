@@ -6,7 +6,7 @@ use craft\db\Migration;
 use craft\db\Table;
 
 /**
- * Installs RedPen's audit ledger, issue store, dismissal list and sign-off log.
+ * Installs RedPen's audit ledger, issue store, dismissal list, sign-off log and live term lists.
  */
 class Install extends Migration
 {
@@ -14,6 +14,7 @@ class Install extends Migration
     public const TABLE_ISSUES = '{{%redpen_issues}}';
     public const TABLE_IGNORES = '{{%redpen_ignores}}';
     public const TABLE_SIGNOFFS = '{{%redpen_signoffs}}';
+    public const TABLE_TERM_LISTS = '{{%redpen_termlists}}';
 
     public function safeUp(): bool
     {
@@ -21,6 +22,7 @@ class Install extends Migration
         $this->createIssuesTable();
         $this->createIgnoresTable();
         $this->createSignoffsTable();
+        self::createTermListsTable($this);
 
         return true;
     }
@@ -31,6 +33,7 @@ class Install extends Migration
         $this->dropTableIfExists(self::TABLE_ISSUES);
         $this->dropTableIfExists(self::TABLE_SIGNOFFS);
         $this->dropTableIfExists(self::TABLE_IGNORES);
+        $this->dropTableIfExists(self::TABLE_TERM_LISTS);
         $this->dropTableIfExists(self::TABLE_AUDITS);
 
         return true;
@@ -178,5 +181,34 @@ class Install extends Migration
         $this->addForeignKey(null, self::TABLE_SIGNOFFS, ['elementId'], Table::ELEMENTS, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, self::TABLE_SIGNOFFS, ['siteId'], Table::SITES, ['id'], 'CASCADE', null);
         $this->addForeignKey(null, self::TABLE_SIGNOFFS, ['creatorId'], Table::USERS, ['id'], 'SET NULL', null);
+    }
+
+    /**
+     * Term lists editors maintain on production, merged with the profile's project-config lists.
+     *
+     * Keyed by profile uid rather than id: profiles live in project config and have no row of their
+     * own. Static so the upgrade migration can create the same table without repeating its shape.
+     */
+    public static function createTermListsTable(Migration $migration): void
+    {
+        if ($migration->db->tableExists(self::TABLE_TERM_LISTS)) {
+            return;
+        }
+
+        $migration->createTable(self::TABLE_TERM_LISTS, [
+            'id' => $migration->primaryKey(),
+            'profileUid' => $migration->uid()->notNull(),
+            // `rule:<ruleId>.<option>` for a rule's list, or `dictionary` for the spelling dictionary.
+            'listKey' => $migration->string(255)->notNull(),
+            'terms' => $migration->text(),
+            'updatedById' => $migration->integer(),
+            'dateCreated' => $migration->dateTime()->notNull(),
+            'dateUpdated' => $migration->dateTime()->notNull(),
+            'uid' => $migration->uid(),
+        ]);
+
+        $migration->createIndex(null, self::TABLE_TERM_LISTS, ['profileUid', 'listKey'], true);
+
+        $migration->addForeignKey(null, self::TABLE_TERM_LISTS, ['updatedById'], Table::USERS, ['id'], 'SET NULL', null);
     }
 }

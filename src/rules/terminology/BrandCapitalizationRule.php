@@ -65,6 +65,8 @@ class BrandCapitalizationRule extends BaseRule
         return [
             'terms' => [
                 'type' => 'multiline',
+                // Editors can add to this list on production; see Profile::optionsFor().
+                'liveList' => true,
                 'label' => 'Canonical spellings',
                 'instructions' => 'One per line, written exactly as it should appear. RedPen flags any '
                     . 'other casing of the same word.',

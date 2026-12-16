@@ -25,6 +25,7 @@ use justinholtweb\redpen\services\Extractors;
 use justinholtweb\redpen\services\Profiles;
 use justinholtweb\redpen\services\Review;
 use justinholtweb\redpen\services\Rules;
+use justinholtweb\redpen\services\TermLists;
 use justinholtweb\redpen\web\assets\panel\PanelAsset;
 use justinholtweb\redpen\widgets\HealthWidget;
 use yii\base\Event;
@@ -38,6 +39,7 @@ use yii\base\Event;
  * @property-read Extractors $extractors
  * @property-read Checkers $checkers
  * @property-read Profiles $profiles
+ * @property-read TermLists $termLists
  * @property-read Settings $settings
  *
  * @method Settings getSettings()
@@ -54,7 +56,7 @@ class Plugin extends BasePlugin
     /** Log category used by everything in the plugin. */
     public const LOG_CATEGORY = 'redpen';
 
-    public string $schemaVersion = '1.0.0';
+    public string $schemaVersion = '1.1.0';
     public bool $hasCpSection = true;
     public bool $hasCpSettings = true;
 
@@ -76,6 +78,7 @@ class Plugin extends BasePlugin
                 'extractors' => Extractors::class,
                 'checkers' => Checkers::class,
                 'profiles' => Profiles::class,
+                'termLists' => TermLists::class,
             ],
         ];
     }
@@ -335,6 +338,7 @@ class Plugin extends BasePlugin
                 $event->rules['redpen/profiles'] = 'redpen/profiles/index';
                 $event->rules['redpen/profiles/new'] = 'redpen/profiles/edit';
                 $event->rules['redpen/profiles/<handle:{handle}>'] = 'redpen/profiles/edit';
+                $event->rules['redpen/profiles/<handle:{handle}>/terms'] = 'redpen/profiles/terms';
                 $event->rules['redpen/audits'] = 'redpen/audits/index';
                 $event->rules['redpen/audits/<id:\d+>'] = 'redpen/audits/detail';
                 $event->rules['redpen/settings'] = 'redpen/settings/index';
