@@ -370,6 +370,9 @@
             return;
         }
 
+        // A field on an inactive layout tab has no box, so scrolling to it does nothing until its tab shows.
+        this.selectTabFor($target);
+
         if (typeof element.scrollIntoView === 'function') {
             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -379,6 +382,48 @@
         setTimeout(function() {
             $target.removeClass('redpen-target-flash');
         }, 1700);
+    };
+
+    /**
+     * Activates the field layout tab that contains $target, if it is not already showing.
+     *
+     * Craft renders each tab's contents as a `.flex-fields[role="tabpanel"]` (namespaced in slideouts)
+     * and its link as `a[role="tab"][aria-controls=<pane id>]`. The Craft.Tabs instance lives in the
+     * data of the tablist's parent, and its `selectTab` listeners are what unhide the pane; going
+     * through it keeps the tab bar and ARIA state in step. Clicking the link is the fallback.
+     */
+    RedPenPanel.prototype.selectTabFor = function($target) {
+        var $pane = $target.closest('[role="tabpanel"], .flex-fields');
+
+        if (!$pane.length || !$pane.hasClass('hidden')) {
+            return;
+        }
+
+        var paneId = $pane.attr('id');
+
+        if (!paneId) {
+            return;
+        }
+
+        var $link = $('a[role="tab"]').filter(function() {
+            var $a = $(this);
+            return $a.attr('aria-controls') === paneId || $a.attr('href') === '#' + paneId;
+        }).first();
+
+        if (!$link.length) {
+            // No tab bar to drive: show the pane directly rather than leave the button dead.
+            $pane.removeClass('hidden');
+            return;
+        }
+
+        var tabs = $link.closest('[role="tablist"]').parent().data('tabs');
+
+        if (tabs && typeof tabs.selectTab === 'function') {
+            // Don't pull focus to the tab bar; we're about to scroll to and flash the field instead.
+            tabs.selectTab($link, false);
+        } else {
+            $link.trigger('click');
+        }
     };
 
     RedPenPanel.prototype.dismiss = function($issue) {
