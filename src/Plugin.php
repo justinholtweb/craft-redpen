@@ -157,7 +157,10 @@ class Plugin extends BasePlugin
                     'elementId' => $entry->id,
                     'siteId' => $entry->siteId,
                     'checkOnLoad' => $settings->checkOnLoad,
-                    'canDismiss' => Craft::$app->getElements()->canSave($entry, Craft::$app->getUser()->getIdentity()),
+                    // Dismissals apply to the canonical entry, so offer them only to people who can save it.
+                    'canDismiss' => Craft::$app->getElements()->canSave($entry, Craft::$app->getUser()->getIdentity())
+                        && (!$entry->getIsDerivative()
+                            || Craft::$app->getElements()->canSave($entry->getCanonical(), Craft::$app->getUser()->getIdentity())),
                 ]);
 
                 $event->html .= Html::tag('fieldset', Html::tag('legend', Craft::t('redpen', 'RedPen'), [

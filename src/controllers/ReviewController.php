@@ -67,9 +67,7 @@ class ReviewController extends Controller
         $request = Craft::$app->getRequest();
         $element = $this->element((int)$request->getBodyParam('elementId'), $request->getBodyParam('siteId'));
 
-        if (!Craft::$app->getElements()->canSave($element, Craft::$app->getUser()->getIdentity())) {
-            throw new ForbiddenHttpException('You aren’t allowed to change this element.');
-        }
+        $this->requireCanDismiss($element);
 
         $ruleId = (string)$request->getRequiredBodyParam('ruleId');
         $textHash = (string)$request->getRequiredBodyParam('textHash');
@@ -92,9 +90,7 @@ class ReviewController extends Controller
         $request = Craft::$app->getRequest();
         $element = $this->element((int)$request->getBodyParam('elementId'), $request->getBodyParam('siteId'));
 
-        if (!Craft::$app->getElements()->canSave($element, Craft::$app->getUser()->getIdentity())) {
-            throw new ForbiddenHttpException('You aren’t allowed to change this element.');
-        }
+        $this->requireCanDismiss($element);
 
         $textHash = (string)$request->getRequiredBodyParam('textHash');
 
@@ -146,6 +142,25 @@ class ReviewController extends Controller
         }
 
         return $fragments;
+    }
+
+    /**
+     * Dismissals are stored against the canonical element (see Review::dismissalElementId()), so
+     * changing one changes what everyone sees on the entry itself. Being able to save your own draft is
+     * not enough; you must be able to save the canonical element too.
+     */
+    private function requireCanDismiss(ElementInterface $element): void
+    {
+        $user = Craft::$app->getUser()->getIdentity();
+        $elements = Craft::$app->getElements();
+
+        if (!$elements->canSave($element, $user)) {
+            throw new ForbiddenHttpException('You aren’t allowed to change this element.');
+        }
+
+        if ($element->getIsDerivative() && !$elements->canSave($element->getCanonical(), $user)) {
+            throw new ForbiddenHttpException('You aren’t allowed to change this element.');
+        }
     }
 
     private function element(int $elementId, mixed $siteId): ElementInterface
